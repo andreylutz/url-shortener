@@ -1,0 +1,42 @@
+name: Проверка проекта
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v7.0.1
+      - name: Настройка JDK 25 и кэша Maven
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: pom.xml
+      - name: Сборка, тесты и проверка форматирования
+        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Проверка файлов артефакта
+        shell: bash
+        run: |
+          for file in target/url-shortener.jar config/application.properties; do
+            if [[ ! -f "$file" || ! -s "$file" ]]; then
+              printf '::error file=%s::Для артефакта требуется непустой обычный файл.\n' "$file"
+              exit 1
+            fi
+          done
+      - name: Публикация артефакта
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: url-shortener-attempt-${{ github.run_attempt }}
+          path: |
+            target/url-shortener.jar
+            config/application.properties
+          if-no-files-found: error
